@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>网上邻居 · 2026年4月门禁卡</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:#faf9f6;color:#22201c;min-height:100vh;overflow-x:hidden}
+        .serif{font-family:'Playfair Display',serif}
+
+        header{text-align:center;padding:48px 20px 0;position:relative}
+        header h1{font-family:'Playfair Display',serif;font-size:clamp(1.5rem,4vw,2.2rem);font-weight:600;letter-spacing:1px;margin-bottom:6px}
+        header p{color:#6b675d;font-size:13px;margin-bottom:28px}
+
+        .search-wrap{max-width:420px;margin:0 auto 12px;position:sticky;top:12px;z-index:100}
+        .search-inner{position:relative;background:#fff;border-radius:999px;box-shadow:0 2px 20px rgba(0,0,0,0.06);border:1px solid #e5e2db;transition:box-shadow .3s}
+        .search-inner:focus-within{box-shadow:0 4px 30px rgba(0,0,0,0.1)}
+        .search-icon{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:16px;color:#999;pointer-events:none}
+        .search-input{width:100%;border:none;outline:none;padding:14px 16px 14px 44px;font-size:15px;background:transparent;border-radius:999px;font-family:inherit}
+        .search-input::placeholder{color:#bbb}
+
+        .stats{text-align:center;font-size:12px;color:#999;margin:8px 0 20px;letter-spacing:0.5px}
+
+        .grid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;padding:0 20px 60px;max-width:1200px;margin:0 auto}
+
+        .mini-card{
+            width:180px;height:130px;border-radius:16px;cursor:pointer;position:relative;overflow:hidden;
+            transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s;
+            box-shadow:0 4px 15px rgba(0,0,0,0.08);
+            opacity:0;animation:cardIn .5s ease forwards;
+        }
+        .mini-card:hover{transform:translateY(-6px) scale(1.03)!important;box-shadow:0 12px 35px rgba(0,0,0,0.15)!important}
+        .mini-card:active{transform:scale(0.97)!important}
+        .mini-card-bg{position:absolute;inset:0;transition:background .3s}
+        .mini-card-glow{position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.35) 0%,transparent 60%);pointer-events:none}
+        .mini-card-stamp{position:absolute;right:10px;bottom:8px;font-size:36px;opacity:0.12;pointer-events:none;transform:rotate(-12deg)}
+        .mini-card-content{position:relative;z-index:2;padding:16px;display:flex;flex-direction:column;height:100%;justify-content:space-between}
+        .mini-card-emojis{font-size:9px;letter-spacing:1px;line-height:1.4;opacity:0.5;height:28px;overflow:hidden}
+        .mini-card-name{font-weight:700;font-size:16px;letter-spacing:0.5px;line-height:1.3;word-break:break-all}
+        .mini-card-from{font-size:10px;opacity:0.6;display:flex;align-items:center;gap:4px}
+
+        .mini-card.hidden{display:none}
+
+        @keyframes cardIn{from{opacity:0;transform:translateY(20px) scale(0.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+        @keyframes float1{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+        @keyframes float2{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-7px) rotate(0.5deg)}}
+        @keyframes float3{0%,100%{transform:translateY(0)}33%{transform:translateY(-4px)}66%{transform:translateY(-8px)}}
+
+        .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:1000;opacity:0;pointer-events:none;transition:opacity .35s}
+        .modal-overlay.active{opacity:1;pointer-events:auto}
+        .modal-container{position:fixed;inset:0;z-index:1001;display:flex;flex-direction:column;align-items:center;overflow-y:auto;padding:40px 16px 60px;pointer-events:none;opacity:0;transform:translateY(20px);transition:all .35s cubic-bezier(.34,1.56,.64,1)}
+        .modal-container.active{pointer-events:auto;opacity:1;transform:translateY(0)}
+        .modal-close{position:fixed;top:16px;right:16px;z-index:1002;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,0.9);border:none;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,0.1);transition:transform .2s,background .2s}
+        .modal-close:hover{transform:scale(1.1);background:#fff}
+
+        .full-card{
+            width:100%;max-width:340px;border-radius:16px;padding:24px;position:relative;
+            box-shadow:0 20px 50px rgba(0,0,0,0.25);min-height:480px;display:flex;flex-direction:column;
+            transition:background .5s;
+        }
+        .full-card-glow{position:absolute;inset:0;box-shadow:inset 0 0 20px rgba(255,255,255,0.6);pointer-events:none;z-index:1;border-radius:16px}
+        .full-card-shine{position:absolute;top:0;left:0;right:0;height:50%;background:linear-gradient(to bottom,rgba(255,255,255,0.2),transparent);pointer-events:none;z-index:1;border-radius:16px 16px 0 0}
+        .full-card-inner{position:relative;z-index:2;display:flex;flex-direction:column;flex:1}
+
+        .time-grid{margin-bottom:20px}
+        .time-grid-header{font-size:9px;text-transform:uppercase;letter-spacing:2px;font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between}
+        .time-grid-cells{display:grid;grid-template-columns:repeat(19,1fr);gap:1px}
+        .time-grid-cell{display:flex;align-items:center;justify-content:center;height:14px;font-size:11px;transition:all .3s}
+
+        .card-title-section{margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid}
+        .card-subtitle{font-size:11px;opacity:0.7;display:block;margin-bottom:2px}
+        .card-title{font-family:'Playfair Display',serif;font-size:22px;line-height:1.2;letter-spacing:1px;font-weight:700}
+
+        .card-blessing{flex:1;margin-bottom:20px;font-family:'Playfair Display',serif;font-size:14px;font-style:italic;line-height:1.7;opacity:0.85}
+
+        .card-info{display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;margin-top:auto}
+        .card-info-label{font-size:8px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:2px}
+        .card-info-value{font-size:13px;font-weight:600;letter-spacing:0.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .card-info-full{grid-column:1/-1}
+
+        .card-stamp{position:absolute;bottom:70px;right:20px;z-index:3;font-size:50px;opacity:0.1;transform:rotate(-20deg);pointer-events:none}
+
+        .controls{width:100%;max-width:340px;margin-top:28px;display:flex;flex-direction:column;gap:14px}
+        .control-row{background:#fff;border-radius:16px;padding:12px 16px;box-shadow:0 1px 8px rgba(0,0,0,0.04);border:1px solid #eee}
+        .control-label{font-size:11px;color:#999;font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+        .control-label span:last-child{font-size:10px;color:#ccc;font-weight:400}
+
+        .theme-dots{display:flex;gap:8px;flex-wrap:wrap}
+        .theme-dot{width:28px;height:28px;border-radius:50%;border:2.5px solid transparent;cursor:pointer;transition:all .2s;flex-shrink:0}
+        .theme-dot:hover{transform:scale(1.15)}
+        .theme-dot.active{transform:scale(1.1);box-shadow:0 2px 10px rgba(0,0,0,0.2)}
+
+        .emoji-input{width:100%;border:1px solid #eee;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;background:#fafafa;transition:border-color .2s;margin-bottom:8px;font-family:inherit}
+        .emoji-input:focus{border-color:#999}
+        .emoji-presets{display:flex;gap:6px;flex-wrap:wrap}
+        .emoji-preset{padding:4px 10px;background:#f5f5f5;border:1px solid #eee;border-radius:8px;font-size:10px;cursor:pointer;transition:all .2s;color:#666;font-weight:500}
+        .emoji-preset:hover{background:#eee;border-color:#ddd}
+        .emoji-preset.active{background:#22201c;color:#fff;border-color:#22201c}
+
+        .save-btn{width:100%;max-width:340px;padding:14px;border-radius:999px;background:#1e1c18;color:#f4f0e6;font-size:14px;font-weight:600;letter-spacing:1px;border:none;cursor:pointer;transition:all .2s;box-shadow:0 4px 20px rgba(0,0,0,0.15);display:flex;align-items:center;justify-content:center;gap:8px;margin-top:4px}
+        .save-btn:hover{background:#3a3730;transform:translateY(-1px)}
+        .save-btn:disabled{opacity:0.5;cursor:not-allowed}
+
+        .no-results{text-align:center;padding:60px 20px;color:#bbb;font-size:14px}
+        .no-results span{font-size:40px;display:block;margin-bottom:12px}
+
+        @media(max-width:480px){
+            .mini-card{width:calc(50% - 10px);height:120px}
+            .mini-card-name{font-size:14px}
+            header{padding-top:32px}
+            .grid{gap:10px;padding:0 12px 40px}
+            .search-wrap{margin-left:12px;margin-right:12px}
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>网上邻居 · 2026年4月门禁卡</h1>
+    <p>找到你的名字，领取你的专属门禁卡 ✨</p>
+</header>
+
+<div class="search-wrap">
+    <div class="search-inner">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" id="searchInput" type="text" placeholder="搜索你的名字...">
+    </div>
+</div>
+
+<div class="stats" id="stats"></div>
+
+<div class="grid" id="grid"></div>
+
+<div id="noResults" class="no-results" style="display:none">
+    <span>🤷</span>
+    没有找到匹配的邻居，换个关键词试试？
+</div>
+
+<div class="modal-overlay" id="modalOverlay"></div>
+<div class="modal-container" id="modalContainer">
+    <button class="modal-close" id="modalClose" title="关闭">✕</button>
+    <div id="modalBody"></div>
+</div>
+
+<script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+<script>
+const CARDS=[
+{recipient:"meixuan",sender:"谷雨",blessing:"祝每一个邻居在今年都收获一个充满灿烂阳光的春日！"},
+{recipient:"行剪人间 Wendy",sender:"chandler",blessing:"希望大家保持身心健康，除了身体都是小事～"},
+{recipient:"猫宁",sender:"小椰",blessing:"日常充足，吃好睡好。"},
+{recipient:"文二",sender:"小仙兔🐰",blessing:"春和景明，愿你松弛，愿你迎来世界送给你的毫不费力的温柔"},
+{recipient:"hana",sender:"kay",blessing:"enjoy every moment"},
+{recipient:"福蝶",sender:"algernon",blessing:"春暖花开！🌸"},
+{recipient:"amy",sender:"林一",blessing:"穿暖花开的日子，一定会有好事发生！"},
+{recipient:"Aria",sender:"Wendy",blessing:"放下所有紧绷与隐藏，让心慢慢舒展，在温柔中，得真正的释放与安息。"},
+{recipient:"Bingo",sender:"哟西",blessing:"四月快乐！"},
+{recipient:"bobo",sender:"amy",blessing:"慢慢来"},
+{recipient:"Cathy",sender:"璐璐",blessing:"活在当下朋友"},
+{recipient:"白豆",sender:"Encounter",blessing:"平安顺遂🥰"},
+{recipient:"Encounter",sender:"🦋",blessing:"最快的旅行是步行，愿你生活处处是惊喜✨"},
+{recipient:"二白",sender:"盼盼",blessing:"Encounter"},
+{recipient:"肥发灰",sender:"优雅的草",blessing:"春光短暂，但愿沉醉，甚美"},
+{recipient:"Nono",sender:"朝颜",blessing:"山水万程，皆要好运，愿邻居们眼里有光，心中有爱，一路春暖花开。"},
+{recipient:"谷雨",sender:"肥发灰",blessing:"日日是好日"},
+{recipient:"依依",sender:"Leee",blessing:"身体健康！"},
+{recipient:"葱头",sender:"青云",blessing:"祝你健康与自由，飞向自己想去的天空。"},
+{recipient:"黄佳",sender:"谷雨",blessing:"祝每一个邻居在今年都收获一个充满灿烂阳光的春日！"},
+{recipient:"J",sender:"chandler",blessing:"希望大家保持身心健康，除了身体都是小事～"},
+{recipient:"kay",sender:"小椰",blessing:"日常充足，吃好睡好。"},
+{recipient:"阿吉侬",sender:"小仙兔🐰",blessing:"春和景明，愿你松弛，愿你迎来世界送给你的毫不费力的温柔"},
+{recipient:"零零",sender:"kay",blessing:"enjoy every moment"},
+{recipient:"林一",sender:"algernon",blessing:"春暖花开！🌸"},
+{recipient:"L",sender:"林一",blessing:"穿暖花开的日子，一定会有好事发生！"},
+{recipient:"梦游的大头",sender:"Wendy",blessing:"放下所有紧绷与隐藏，让心慢慢舒展，在温柔中，得真正的释放与安息。"},
+{recipient:"Monica",sender:"哟西",blessing:"四月快乐！"},
+{recipient:"巧妮",sender:"amy",blessing:"慢慢来"},
+{recipient:"Emi",sender:"璐璐",blessing:"活在当下朋友"},
+{recipient:"盼盼",sender:"Encounter",blessing:"平安顺遂🥰"},
+{recipient:"青云",sender:"🦋",blessing:"最快的旅行是步行，愿你生活处处是惊喜✨"},
+{recipient:"满月",sender:"盼盼",blessing:"Encounter"},
+{recipient:"Tuffy",sender:"优雅的草",blessing:"春光短暂，但愿沉醉，甚美"},
+{recipient:"Wendy",sender:"朝颜",blessing:"山水万程，皆要好运，愿邻居们眼里有光，心中有爱，一路春暖花开。"},
+{recipient:"空空",sender:"肥发灰",blessing:"日日是好日"},
+{recipient:"小加西",sender:"Leee",blessing:"身体健康！"},
+{recipient:"小仙兔",sender:"青云",blessing:"祝你健康与自由，飞向自己想去的天空。"},
+{recipient:"小椰",sender:"amy",blessing:"慢慢来"},
+{recipient:"姗姗",sender:"璐璐",blessing:"活在当下朋友"},
+{recipient:"环宇",sender:"Encounter",blessing:"平安顺遂🥰"},
+{recipient:"晚晚",sender:"🦋",blessing:"最快的旅行是步行，愿你生活处处是惊喜✨"},
+{recipient:"yx",sender:"盼盼",blessing:"Encounter"},
+{recipient:"朝颜",sender:"优雅的草",blessing:"春光短暂，但愿沉醉，甚美"},
+{recipient:"周周",sender:"朝颜",blessing:"山水万程，皆要好运，愿邻居们眼里有光，心中有爱，一路春暖花开。"},
+{recipient:"黎明",sender:"肥发灰",blessing:"日日是好日"},
+];
+
+const THEMES=[
+{name:'浅空蓝',bg:'#b2ebf2',text:'#01579b',accent:'#4dd0e1',light:'#e0f7fa'},
+{name:'暗夜黑',bg:'#1e1c18',text:'#dfdcd1',accent:'#524e43',light:'#3a3730'},
+{name:'羊皮纸',bg:'#f4f0e6',text:'#3e3b32',accent:'#d6d1c3',light:'#e8e4d8'},
+{name:'矩阵绿',bg:'#4ade80',text:'#064e3b',accent:'#86efac',light:'#bbf7d0'},
+{name:'深海蓝',bg:'#2563eb',text:'#eff6ff',accent:'#60a5fa',light:'#1d4ed8'},
+{name:'霓虹粉',bg:'#f472b6',text:'#831843',accent:'#fbcfe8',light:'#db2777'},
+{name:'琥珀金',bg:'#fbbf24',text:'#78350f',accent:'#fde68a',light:'#fef3c7'},
+{name:'梦幻紫',bg:'#a78bfa',text:'#2e1065',accent:'#c4b5fd',light:'#ede9fe'},
+{name:'落日橙',bg:'#fb923c',text:'#7c2d12',accent:'#fed7aa',light:'#fff7ed'},
+{name:'珊瑚红',bg:'#f87171',text:'#7f1d1d',accent:'#fecaca',light:'#fef2f2'},
+{name:'翡翠绿',bg:'#34d399',text:'#064e3b',accent:'#a7f3d0',light:'#ecfdf5'},
+{name:'天空蓝',bg:'#60a5fa',text:'#1e3a5f',accent:'#bfdbfe',light:'#eff6ff'},
+];
+
+const EMOJI_POOLS=[
+'😀😄😁😆😊','🥰😍🤩😘🥳','😎🤠🥳🤪😜','🌸🌺🌷🌻🌼',
+'✨🌟💫⭐🔆','🎉🎊🎈🎁🎀','💪🔥⚡🚀💥','🌈☀️🌅🌻🌤️',
+'🐱🐶🐰🐼🐨','🍀🌿🌱🌲🌳','🦋🐝🐞🌸🌺','🍓🍑🍒🍇🫐',
+'💜💙💚💛🧡','🫶🤗🙌👏💕','🎵🎶🎸🎹🎺','🦊🐻🦁🐮🐷',
+];
+
+const STAMPS=['🏠','🔑','🎫','⭐','🌟','🎭','🎨','🎯','🎪','🏰','🗝️','💫','🌈','🎡','🦋','🍀','🌸','🚀','💎','🎵'];
+
+const QUICK_PRESETS=[
+{label:'😀 笑脸盲盒',value:'😀😄😁😆😊😃'},
+{label:'🌸 花花世界',value:'🌸🌺🌷🌻🌼🌹'},
+{label:'✨ 星光闪闪',value:'✨🌟💫⭐🔆⚡'},
+{label:'🎉 派对模式',value:'🎉🎊🎈🥳🎀🎁'},
+{label:'💪 满满能量',value:'💪🔥⚡🚀💥⭐'},
+{label:'🐱 小动物园',value:'🐱🐶🐰🐼🐨🦊'},
+{label:'🍓 水果拼盘',value:'🍓🍑🍒🍇🫐🍊'},
+{label:'💜 彩虹爱心',value:'💜💙💚💛🧡❤️'},
+];
+
+function hashStr(s){let h=0;for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0}return Math.abs(h)}
+function seededRandom(seed,i){const x=Math.sin(seed+i)*10000;return x-Math.floor(x)}
+
+function getCardDefaults(idx){
+    const card=CARDS[idx];
+    const seed=hashStr(card.recipient);
+    return{
+        themeIdx:seed%THEMES.length,
+        emojiPool:EMOJI_POOLS[seed%EMOJI_POOLS.length],
+        stamp:STAMPS[seed%STAMPS.length],
+        floatAnim:['float1','float2','float3'][seed%3],
+        floatDur:(3+seededRandom(seed,0)*4).toFixed(1),
+        floatDelay:(seededRandom(seed,1)*2).toFixed(1),
+        entranceDelay:(idx*0.04).toFixed(2),
+    };
+}
+
+let modalState={open:false,cardIdx:-1,themeIdx:0,emojiInput:'',presetIdx:-1};
+
+function renderGrid(){
+    const grid=document.getElementById('grid');
+    grid.innerHTML='';
+    CARDS.forEach((card,idx)=>{
+        const d=getCardDefaults(idx);
+        const theme=THEMES[d.themeIdx];
+        const emojis=Array.from(d.emojiPool);
+        let emojiPreview='';
+        for(let i=0;i<15;i++) emojiPreview+=emojis[Math.floor(seededRandom(hashStr(card.recipient),i)*emojis.length)];
+
+        const el=document.createElement('div');
+        el.className='mini-card';
+        el.dataset.idx=idx;
+        el.dataset.name=(card.recipient+' '+card.sender).toLowerCase();
+        el.style.animationDelay=d.entranceDelay+'s';
+        el.innerHTML=`
+            <div class="mini-card-bg" style="background:linear-gradient(135deg,${theme.bg} 0%,#ffffff 200%)"></div>
+            <div class="mini-card-glow"></div>
+            <div class="mini-card-stamp">${d.stamp}</div>
+            <div class="mini-card-content" style="color:${theme.text}">
+                <div class="mini-card-emojis">${emojiPreview}</div>
+                <div>
+                    <div class="mini-card-name">${card.recipient}</div>
+                    <div class="mini-card-from">from ${card.sender}</div>
+                </div>
+            </div>
+        `;
+        el.addEventListener('click',()=>openModal(idx));
+
+        setTimeout(()=>{
+            el.style.animation=`cardIn .5s ease forwards, ${d.floatAnim} ${d.floatDur}s ease-in-out ${d.floatDelay}s infinite`;
+        },500+idx*40);
+
+        grid.appendChild(el);
+    });
+    updateStats();
+}
+
+function updateStats(){
+    const visible=document.querySelectorAll('.mini-card:not(.hidden)').length;
+    document.getElementById('stats').textContent=`显示 ${visible} / ${CARDS.length} 位邻居`;
+    document.getElementById('noResults').style.display=visible===0?'block':'none';
+}
+
+function filterCards(query){
+    const q=query.toLowerCase().trim();
+    document.querySelectorAll('.mini-card').forEach(el=>{
+        const match=!q||el.dataset.name.includes(q);
+        el.classList.toggle('hidden',!match);
+    });
+    updateStats();
+}
+
+function openModal(idx){
+    const d=getCardDefaults(idx);
+    modalState={open:true,cardIdx:idx,themeIdx:d.themeIdx,emojiInput:d.emojiPool,presetIdx:-1};
+    document.getElementById('modalOverlay').classList.add('active');
+    document.getElementById('modalContainer').classList.add('active');
+    document.body.style.overflow='hidden';
+    renderModal();
+}
+
+function closeModal(){
+    modalState.open=false;
+    document.getElementById('modalOverlay').classList.remove('active');
+    document.getElementById('modalContainer').classList.remove('active');
+    document.body.style.overflow='';
+}
+
+function getFormattedDate(){
+    const d=new Date();
+    return `${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}/${String(d.getFullYear()).slice(-2)}`;
+}
+
+function renderModal(){
+    const card=CARDS[modalState.cardIdx];
+    const theme=THEMES[modalState.themeIdx];
+    const defaults=getCardDefaults(modalState.cardIdx);
+    const emojiInput=modalState.emojiInput||'✨';
+    const emojis=Array.from(emojiInput.trim());
+    const emojiArr=emojis.length>0?emojis:['✨'];
+    const stamp=defaults.stamp;
+
+    const today=new Date();
+    const start=new Date(2026,0,1);
+    const passedDays=Math.ceil(Math.abs(today-start)/(1000*60*60*24));
+    const totalDays=365;
+    const seed=emojiArr.join('').length;
+
+    let gridHTML='';
+    for(let i=1;i<=totalDays;i++){
+        const isPassed=i<=passedDays;
+        let emoji;
+        if(emojiArr.length===1) emoji=emojiArr[0];
+        else{const ri=Math.floor(seededRandom(seed,i)*emojiArr.length);emoji=emojiArr[ri];}
+        const style=isPassed?'opacity:1':'opacity:0.25;filter:grayscale(100%)';
+        gridHTML+=`<div class="time-grid-cell" style="${style}">${emoji}</div>`;
+    }
+
+    const body=document.getElementById('modalBody');
+    body.innerHTML=`
+        <div class="full-card" id="fullCard" style="background:linear-gradient(135deg,${theme.bg} 0%,#ffffff 180%)">
+            <div class="full-card-glow"></div>
+            <div class="full-card-shine"></div>
+            <div class="card-stamp">${stamp}</div>
+            <div class="full-card-inner">
+                <div class="time-grid">
+                    <div class="time-grid-header" style="color:${theme.accent}">
+                        <span>2026 Time Grid</span>
+                        <span>${passedDays} / ${totalDays}</span>
+                    </div>
+                    <div class="time-grid-cells">${gridHTML}</div>
+                </div>
+                <div class="card-title-section" style="border-color:${theme.accent};color:${theme.text}">
+                    <span class="card-subtitle">2026年4月门禁卡</span>
+                    <div class="card-title serif">网上邻居门禁卡</div>
+                </div>
+                <div class="card-blessing" style="color:${theme.text}">"${card.blessing}"</div>
+                <div class="card-info" style="color:${theme.text}">
+                    <div>
+                        <div class="card-info-label" style="color:${theme.accent}">To Member</div>
+                        <div class="card-info-value">${card.recipient}</div>
+                    </div>
+                    <div style="text-align:right">
+                        <div class="card-info-label" style="color:${theme.accent}">Issued On</div>
+                        <div class="card-info-value">${getFormattedDate()}</div>
+                    </div>
+                    <div class="card-info-full">
+                        <div class="card-info-label" style="color:${theme.accent}">From</div>
+                        <div class="card-info-value">${card.sender}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="control-row">
+                <div class="control-label"><span>卡片颜色</span><span>点击切换配色</span></div>
+                <div class="theme-dots" id="themeDots">
+                    ${THEMES.map((t,i)=>`<div class="theme-dot${i===modalState.themeIdx?' active':''}" style="background:${t.bg};${i===modalState.themeIdx?'border-color:'+t.text:''}" data-idx="${i}" title="${t.name}"></div>`).join('')}
+                </div>
+            </div>
+
+            <div class="control-row">
+                <div class="control-label"><span>自定义表情池</span><span>重复输入可提高出现概率</span></div>
+                <input class="emoji-input" id="emojiInput" type="text" value="${emojiInput}" placeholder="在此粘贴任意 Emoji...">
+                <div class="emoji-presets" id="emojiPresets">
+                    ${QUICK_PRESETS.map((p,i)=>`<div class="emoji-preset${modalState.presetIdx===i?' active':''}" data-idx="${i}">${p.label}</div>`).join('')}
+                </div>
+            </div>
+
+            <button class="save-btn" id="saveBtn" onclick="saveImage()">
+                <span id="saveBtnText">保存至相册 (Save)</span>
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </button>
+        </div>
+    `;
+
+    document.querySelectorAll('#themeDots .theme-dot').forEach(dot=>{
+        dot.addEventListener('click',()=>{
+            modalState.themeIdx=parseInt(dot.dataset.idx);
+            renderModal();
+        });
+    });
+
+    document.getElementById('emojiInput').addEventListener('input',(e)=>{
+        modalState.emojiInput=e.target.value;
+        modalState.presetIdx=-1;
+        renderModal();
+        document.getElementById('emojiInput').focus();
+        const inp=document.getElementById('emojiInput');
+        inp.setSelectionRange(inp.value.length,inp.value.length);
+    });
+
+    document.querySelectorAll('#emojiPresets .emoji-preset').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const i=parseInt(btn.dataset.idx);
+            modalState.emojiInput=QUICK_PRESETS[i].value;
+            modalState.presetIdx=i;
+            renderModal();
+        });
+    });
+}
+
+async function saveImage(){
+    const el=document.getElementById('fullCard');
+    if(!el||!window.html2canvas) return;
+    const btn=document.getElementById('saveBtn');
+    const txt=document.getElementById('saveBtnText');
+    btn.disabled=true;
+    txt.textContent='生成中...';
+    const origShadow=el.style.boxShadow;
+    el.style.boxShadow='none';
+    try{
+        const canvas=await html2canvas(el,{
+            scale:3,useCORS:true,backgroundColor:null,
+            scrollX:0,scrollY:-window.scrollY,
+            width:el.offsetWidth,height:el.scrollHeight,
+        });
+        const link=document.createElement('a');
+        link.href=canvas.toDataURL('image/png');
+        link.download=`门禁卡_${CARDS[modalState.cardIdx].recipient}.png`;
+        link.click();
+    }catch(e){
+        console.error(e);
+        alert('导出失败，请重试');
+    }finally{
+        el.style.boxShadow=origShadow;
+        btn.disabled=false;
+        txt.textContent='保存至相册 (Save)';
+    }
+}
+
+document.getElementById('searchInput').addEventListener('input',e=>filterCards(e.target.value));
+document.getElementById('modalOverlay').addEventListener('click',closeModal);
+document.getElementById('modalClose').addEventListener('click',closeModal);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalState.open)closeModal()});
+
+renderGrid();
+</script>
+
+</body>
+</html>
